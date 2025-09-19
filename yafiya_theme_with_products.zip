@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+# build_yafiya_theme.sh
+# Creates a Shopify-ready theme folder with assets and a zip file:
+# yafiya_theme_with_products.zip
+set -euo pipefail
+
+OUTDIR="./yafiya_shopify_theme"
+ZIPNAME="yafiya_theme_with_products.zip"
+
+# Clean up previous output
+rm -rf "$OUTDIR" "$ZIPNAME"
+mkdir -p "$OUTDIR"/{layout,templates,sections,snippets,assets,config,locales}
+
+echo "Creating theme structure in $OUTDIR ..."
+
+# layout/theme.liquid
+cat > "$OUTDIR/layout/theme.liquid" <<'LQ'
+<!doctype html>
+<html lang="{{ request.locale }}" dir="{% if request.locale == 'ar' %}rtl{% else %}ltr{% endif %}">
+  {% include 'head' %}
+  <body class="{% if request.locale == 'ar' %}rtl{% endif %}">
+    {% section 'header' %}
+    <main id="MainContent">{{ content_for_layout }}</main>
+    {% section 'footer' %}
+    <script src="{{ 'theme.js' | asset_url }}"></script>
+  </body>
+</html>
+LQ
+
+# snippets/head.liquid
+cat > "$OUTDIR/snippets/head.liquid" <<'HQ'
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#b268a6">
+  <title>{% if page_title %}{{ page_title }} – {% endif %}{{ shop.name }}</title>
+  <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}" />
+  {{ content_for_header }}
+</head>
+HQ
+
+# simple CSS (RTL-aware)
+cat > "$OUTDIR/assets/theme.css" <<'CSS'
+.rtl{direction:rtl;}
+.container{max-width:1200px;margin:0 auto;padding:18px;}
+.header{border-bottom:1px solid #eee;background:#fff;padding:12px 0;}
+.header-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#111;}
+.hero{display:flex;gap:20px;align-items:center;padding:40px 0;background:linear-gradient(180deg, rgba(178,104,166,0.04), transparent);}
+.hero-img{max-width:320px;border-radius:12px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;}
+.card{padding:14px;border-radius:10px;border:1px solid #f0eaf3;text-align:center;}
+.card img{width:100%;height:220px;object-fit:cover;border-radius:8px;}
+.btn{background:#b268a6;color:#fff;padding:10px 14px;border-radius:8px;text-decoration:none;display:inline-block;}
+.footer{background:#faf8fb;padding:24px 0;border-top:1px solid #eee;margin-top:30px;}
+@media (max-width:720px){ .hero{flex-direction:column;} .card img{height:160px;} }
+CSS
+
+# JS
+cat > "$OUTDIR/assets/theme.js" <<'JQ'
+console.log('Yafiya theme loaded');
+JQ
+
+# sections/header.liquid
+cat > "$OUTDIR/sections/header.liquid" <<'HE'
+<header class="header">
+  <div class="container header-inner">
+    <a class="brand" href="{{ shop.url }}"><img src="{{ 'logo.png' | asset_url }}" alt="{{ shop.name }}" style="height:48px;"><strong>{{ shop.name }}</strong></a>
+    <nav>
+      <a href="/collections/hydration-heroes">Hydration</a> |
+      <a href="/collections/cooling-relief">Cooling</a> |
+      <a href="/collections/all">All</a>
+    </nav>
+    <div><a href="#" data-lang-switch="ar">AR</a> | <a href="#" data-lang-switch="en">EN</a> | <a href="/cart" class="btn">Cart</a></div>
+  </div>
+</header>
+HE
+
+# sections/hero.liquid
+cat > "$OUTDIR/sections/hero.liquid" <<'HR'
+<section class="hero container">
+  <div class="col">
+    <h1>Yafiya — Hydration & Glow for Kuwaiti Skin</h1>
+    <p>Lightweight, non-greasy skincare crafted to hydrate and revive skin in hot climates.</p>
+    <a href="/collections/hydration-heroes" class="btn">Shop Hydration Kit</a>
+  </div>
+  <div class="media">
+    <img src="{{ 'hero-product.jpg' | asset_url }}" alt="Yafiya products" class="hero-img">
+  </div>
+</section>
+HR
+
+# sections/product-grid.liquid
+cat > "$OUTDIR/sections/product-grid.liquid" <<'PG'
+<section class="container">
+  <h2>Featured</h2>
+  <div class="grid">
+    {% for product in collections['frontpage'].products limit:6 %}
+      <article class="card">
+        <a href="{{ product.url }}"><img src="{{ product.featured_image | img_url: 'master' }}" alt="{{ product.title }}"></a>
+        <h3><a href="{{ product.url }}">{{ product.title }}</a></h3>
+        <div class="price">{{ product.price | money }}</div>
+        <a class="btn" href="{{ product.url }}">View</a>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+PG
+
+# sections/footer.liquid
+cat > "$OUTDIR/sections/footer.liquid" <<'FT'
+<footer class="footer">
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;">
+      <div><strong>Yafiya</strong><p style="color:#6b6b6b">Hydration & Glow — Kuwait</p></div>
+      <div><a href="/pages/about-us">About</a> | <a href="/pages/contact">Contact</a></div>
+      <div><small style="color:#6b6b6b">© {{ 'now' | date: '%Y' }} Yafiya</small></div>
+    </div>
+  </div>
+</footer>
+FT
+
+# templates
+cat > "$OUTDIR/templates/index.liquid" <<'IX'
+{% section 'hero' %}
+{% section 'product-grid' %}
+IX
+
+cat > "$OUTDIR/templates/product.liquid" <<'PX'
+{% section 'product-template' %}
+PX
+
+cat > "$OUTDIR/sections/product-template.liquid" <<'PT'
+{% schema %}{ "name":"Product template" }{% endschema %}
+<section class="container">
+  <div style="display:flex;gap:24px;flex-wrap:wrap;">
+    <div style="flex:1;min-width:260px;">
+      <img src="{{ product.featured_image | img_url: 'master' }}" alt="{{ product.title }}" style="width:100%;border-radius:8px;">
+    </div>
+    <div style="flex:1;min-width:260px;">
+      <h1>{{ product.title }}</h1>
+      <div class="price">{{ product.price | money }}</div>
+      <div>{{ product.description | strip_html | truncate: 300 }}</div>
+      <form action="/cart/add" method="post">
+        <input type="hidden" name="id" value="{{ product.variants.first.id }}">
+        <button class="btn" type="submit">Add to cart</button>
+      </form>
+    </div>
+  </div>
+</section>
+PT
+
+# locales and config
+mkdir -p "$OUTDIR/locales"
+cat > "$OUTDIR/locales/en.default.json" <<'EN'
+{
+  "hero": { "title": "Hydrated, Fresh Skin — Even in Kuwait Heat", "subtitle": "Lightweight, non-greasy skincare curated for hot climates.", "cta": "Shop Hydration Kit" }
+}
+EN
+
+cat > "$OUTDIR/locales/ar.default.json" <<'AR'
+{
+  "hero": { "title": "بشرة مرطبة ومنتعشة — حتى في حر الكويت", "subtitle": "عناية خفيفة وغير دهنية مناسبة للمناخ الحار.", "cta": "تسوق مجموعة الترطيب" }
+}
+AR
+
+cat > "$OUTDIR/config/settings_schema.json" <<'JSN'
+[
+  { "name": "Theme", "settings": [ { "type": "text", "id": "brand_name", "label": "Brand name", "default": "Yafiya" } ] }
+]
+JSN
+
+# Create visible images using Python PIL if available (fallback to plain empty files)
+echo "Creating product images (requires python3 + pillow)."
+python3 - <<'PY' || true
+from PIL import Image, ImageDraw, ImageFont
+import os
+out = os.path.join("$OUTDIR","assets")
+os.makedirs(out, exist_ok=True)
+# logo
+logo = Image.new("RGB",(800,200),color=(178,104,166))
+draw = ImageDraw.Draw(logo)
+try:
+    fnt = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",72)
+except:
+    fnt = ImageFont.load_default()
+draw.text((30,50),"Yafiya",fill=(255,255,255),font=fnt)
+logo.save(os.path.join(out,"logo.png"))
+# hero
+hero = Image.new("RGB",(1400,900),color=(250,245,249))
+d = ImageDraw.Draw(hero)
+try:
+    hf = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",48)
+    sf = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",36)
+except:
+    hf = ImageFont.load_default(); sf = ImageFont.load_default()
+d.rectangle([120,140,1280,760],fill=(255,255,255),outline=(230,210,230),width=2)
+d.text((160,180),"Yafiya Hydration Range",fill=(120,40,100),font=hf)
+d.text((160,260),"Hyaluronic Serum • Aloe Gel • Hydration Kit",fill=(90,90,90),font=sf)
+hero.save(os.path.join(out,"hero-product.jpg"))
+# product images
+def make(title, fname):
+    img = Image.new("RGB",(800,800),color=(255,255,255))
+    dr = ImageDraw.Draw(img)
+    dr.rectangle([40,40,760,760],outline=(230,200,230),width=3)
+    try:
+        pf = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",36)
+    except:
+        pf = ImageFont.load_default()
+    dr.text((80,120), title, fill=(100,30,80), font=pf)
+    img.save(os.path.join(out, fname))
+make("Hyaluronic Acid Serum - 30ml", "ha_serum.jpg")
+make("Soothing Aloe Gel - 100ml", "aloe_gel.jpg")
+make("Hydration Kit (Bundle)", "hydration_kit.jpg")
+make("Hydration Collection", "collection_hydration.jpg")
+print("Images saved.")
+PY
+
+# sample_products.csv (with placeholder URLs to be replaced by you with Shopify File URLs)
+cat > "$OUTDIR/sample_products.csv" <<'CSV'
+Handle,Title,Body (HTML),Vendor,Type,Tags,Published,Option1 Name,Option1 Value,Variant SKU,Variant Price,Variant Inventory Tracker,Variant Inventory Qty,Image Src
+ha-serum,Hydration Boost — Hyaluronic Acid Serum,"Deep hydration for radiant, plump skin — even in Kuwait’s heat. Lightweight and fast-absorbing.",Yafiya,Serum,hydration,TRUE,Title,Default Title,HA001,6.50,shopify,100,assets/ha_serum.jpg
+aloe-gel,Soothing Aloe Vera Gel,"Instant cooling & calming relief for sun-exposed skin. Lightweight, non-sticky formula.",Yafiya,Gel,aloe,TRUE,Title,Default Title,AL001,5.50,shopify,100,assets/aloe_gel.jpg
+hydration-kit,Hydration Kit — Serum + Gel Moisturizer,"Bundle: Hyaluronic Acid Serum + Gel Moisturizer. Save 15% when buying together.",Yafiya,Bundle,bundle,TRUE,Title,Default Title,BND001,12.00,shopify,100,assets/hydration_kit.jpg
+CSV
+
+# README_IMPORT
+cat > "$OUTDIR/README_IMPORT.txt" <<'RMD'
+Yafiya Theme Package - instructions
+
+1) Upload the theme ZIP to Shopify: Online Store -> Themes -> Upload theme (choose the zip file).
+2) Upload images to Shopify Admin -> Settings -> Files and copy the full file URLs (Shopify will give full CDN URLs).
+3) Edit sample_products.csv: replace the Image Src values with the full Shopify File URLs for each image.
+4) Shopify Admin -> Products -> Import -> Upload the edited CSV and import.
+5) Create a manual collection 'frontpage' and add these 3 products so they display on the homepage.
+6) In Online Store -> Themes -> Customize: set homepage featured collection to 'frontpage'.
+RMD
+
+# Zip the folder
+echo "Zipping theme to $ZIPNAME ..."
+rm -f "$ZIPNAME"
+( cd "$(dirname "$OUTDIR")" && zip -r "../$ZIPNAME" "$(basename "$OUTDIR")" ) >/dev/null
+
+echo "Done. Output: $ZIPNAME"
+echo "Next steps: upload the zip to GitHub or Shopify, then follow README_IMPORT.txt to import products."
